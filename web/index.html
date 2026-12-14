@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no"/>
+<meta name="theme-color" content="#000000"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<title>Localisation · Globe</title>
+
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.css"/>
+<script src="https://unpkg.com/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+
+<link rel="stylesheet" href="css/style.css"/>
+</head>
+<body>
+
+<!-- Intro : barre de chargement puis voyage depuis l'espace jusqu'à la Terre -->
+<div id="intro" aria-hidden="true">
+  <canvas id="intro-warp"></canvas>
+  <div class="intro-glow"></div>
+  <div class="intro-ui" id="intro-ui">
+    <div class="intro-title">Localisation</div>
+    <div class="loadbar"><i id="intro-bar"></i></div>
+    <div class="intro-status" id="intro-status">Initialisation…</div>
+  </div>
+</div>
+
+<!-- Champ d'étoiles (espace derrière le globe) -->
+<div id="stars" aria-hidden="true"></div>
+
+<!-- Globe plein écran -->
+<div id="map"></div>
+
+<!-- Réticule central = point ciblé -->
+<svg id="reticle" viewBox="0 0 40 40" fill="none" stroke="currentColor" aria-hidden="true">
+  <circle class="ring" cx="20" cy="20" r="12" stroke-width="1.3" stroke-dasharray="3 5" opacity=".7"/>
+  <g class="pin">
+    <circle cx="20" cy="20" r="6.5" stroke-width="1.3"/>
+    <circle cx="20" cy="20" r="1.8" fill="currentColor" stroke="none"/>
+  </g>
+</svg>
+
+<!-- Déconnexion (haut gauche) -->
+<button class="glass-round profile" id="btn-logout" aria-label="Se déconnecter" data-tip="Se déconnecter">
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M9 21H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h3"/>
+    <path d="M16 17l5-5-5-5"/>
+    <path d="M21 12H9"/>
+  </svg>
+</button>
+
+<!-- Nom du lieu ciblé (haut droite) -->
+<div class="place-label" id="place-label" aria-live="polite">Terre</div>
+
+<!-- Bulle de statut persistante (connexion iPhone) -->
+<div class="conn-bubble" id="conn-bubble" aria-live="polite">
+  <span class="cdot" id="conn-dot"></span>
+  <span class="ctext" id="conn-text">Connexion…</span>
+</div>
+
+<!-- Rail de boutons ronds -->
+<div class="rail" role="toolbar" aria-label="Actions">
+  <button class="rbtn" id="btn-options" aria-label="Options" data-tip="Options">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+  </button>
+  <button class="rbtn" id="btn-search" aria-label="Rechercher un lieu" data-tip="Rechercher un lieu">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3" stroke-linecap="round"/></svg>
+  </button>
+  <button class="rbtn" id="btn-save" aria-label="Enregistrer en favori" data-tip="Enregistrer en favori">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3h14v18l-7-4-7 4z"/></svg>
+  </button>
+  <button class="rbtn" id="btn-globe" aria-label="Vue globe" data-tip="Vue globe (dézoomer)">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+  </button>
+  <button class="rbtn locate" id="btn-locate" aria-label="Recentrer sur la position appliquée" data-tip="Recentrer sur la position appliquée">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M21 3 3 10.5l7 2.6 2.6 7z"/></svg>
+  </button>
+</div>
+
+<!-- Pastille coordonnées (discret, au-dessus du bouton) -->
+<div class="coord-pill" id="coord-live">—</div>
+
+<!-- Bouton principal : appliquer la position -->
+<button class="apply-fab" id="btn-apply" aria-label="Appliquer cette position" data-tip="Appliquer cette position">
+  <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-5.7 7-11a7 7 0 1 0-14 0c0 5.3 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg>
+</button>
+
+<!-- Overlay de recherche -->
+<div class="search-overlay" id="search-overlay">
+  <div class="search-wrap">
+    <div class="field" id="search-field">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="#8a8f99" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input id="search" type="search" placeholder="Ville, adresse, lieu…" autocomplete="off" enterkeyhint="search" aria-label="Rechercher un lieu"/>
+      <span class="clear" id="search-clear" aria-label="Effacer">✕</span>
+    </div>
+    <div id="suggest" class="suggest" role="listbox"></div>
+    <div id="reco" class="reco">
+      <div class="reco-title">Favoris</div>
+      <div class="reco-chips" id="reco-chips"><span class="empty">Chargement…</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Panneau Options -->
+<div id="sheet" class="collapsed">
+  <div class="grabber" id="grabber"></div>
+
+  <div class="panel-head">
+    <span class="dot" id="status-dot"></span>
+    <span id="status-text">Connexion…</span>
+    <span id="status-meta"></span>
+    <button class="icon-btn" id="btn-refresh" aria-label="Rafraîchir l'état">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3M3 4v4h4"/></svg>
+    </button>
+  </div>
+
+  <button class="btn follow" id="btn-follow">
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/></svg>
+    <span class="follow-label">Suivre ma position</span>
+  </button>
+  <button class="btn ghost" id="btn-clear" style="margin-top:9px">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 2.6-6.3M3 4v4h4"/></svg>
+    Revenir au GPS réel
+  </button>
+
+  <div class="sheet-hint">Astuce : la recherche propose tes favoris. Appui long sur le globe pour poser un point.</div>
+</div>
+
+<!-- Modal favori -->
+<div id="modal-bg">
+  <div class="modal">
+    <h3>Nouveau favori</h3>
+    <p>Donne un nom à cette position (Maison, Travail…).</p>
+    <input id="modal-input" placeholder="ex. Maison" maxlength="32" autocomplete="off"/>
+    <div class="btn-row">
+      <button class="btn ghost" id="modal-cancel">Annuler</button>
+      <button class="btn primary" id="modal-ok">Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div id="toasts"></div>
+
+<!-- Séquence d'intro : chargement puis voyage spatial jusqu'à la Terre -->
+<script>
+(function(){
+  var intro=document.getElementById('intro'); if(!intro) return;
+  var bar=document.getElementById('intro-bar'),
+      st=document.getElementById('intro-status'),
+      ui=document.getElementById('intro-ui'),
+      glow=document.querySelector('.intro-glow'),
+      cv=document.getElementById('intro-warp'), ctx=cv.getContext('2d');
+  var reduce=window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var W,H,cx,cy,stars=[],raf=null,speed=0.7,running=true,landed=false;
+  var dpr=Math.min(window.devicePixelRatio||1,2);
+  function resize(){W=cv.width=innerWidth*dpr;H=cv.height=innerHeight*dpr;cx=W/2;cy=H/2;}
+  resize(); addEventListener('resize',resize);
+  for(var i=0;i<(reduce?120:640);i++) stars.push(mk(true));
+  function mk(deep){ return {x:(Math.random()*2-1)*W,y:(Math.random()*2-1)*H,z:deep?Math.random()*W:W,
+    c:Math.random()<0.15?'190,205,255':(Math.random()<0.15?'210,225,255':'255,255,255')}; }
+  function milkyway(){
+    ctx.save(); ctx.translate(cx,cy); ctx.rotate(-0.5);
+    var g=ctx.createLinearGradient(0,-H*0.22,0,H*0.22);
+    g.addColorStop(0,'rgba(90,140,235,0)'); g.addColorStop(0.45,'rgba(100,150,240,0.12)');
+    g.addColorStop(0.55,'rgba(140,170,245,0.13)'); g.addColorStop(1,'rgba(90,140,235,0)');
+    ctx.fillStyle=g; ctx.fillRect(-W,-H*0.22,W*2,H*0.44); ctx.restore();
+  }
+  function frame(){
+    if(!running) return;
+    ctx.fillStyle='rgba(0,0,0,0.32)'; ctx.fillRect(0,0,W,H); milkyway();
+    for(var i=0;i<stars.length;i++){
+      var s=stars[i], step=speed*14; s.z-=step;
+      if(s.z<1){var n=mk(false); s.x=n.x;s.y=n.y;s.z=n.z;s.c=n.c;}
+      var k=128/s.z, x=cx+s.x*k, y=cy+s.y*k;
+      var pz=s.z+step, px=cx+s.x*(128/pz), py=cy+s.y*(128/pz);
+      var a=Math.min(1,(1-s.z/W)*1.4);
+      ctx.strokeStyle='rgba('+s.c+','+a+')'; ctx.lineWidth=Math.max(1,(1-s.z/W)*2.6*dpr);
+      ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(x,y); ctx.stroke();
+    }
+    raf=requestAnimationFrame(frame);
+  }
+  function remove(){
+    running=false; if(raf) cancelAnimationFrame(raf);
+    intro.classList.add('hide');
+    setTimeout(function(){ if(intro.parentNode) intro.parentNode.removeChild(intro); window.dispatchEvent(new Event('resize')); },900);
+  }
+  function whenMapReady(cb){
+    if(window.__mapReady) return cb();
+    var to=setTimeout(cb,3500);
+    window.addEventListener('spoofloc:mapready',function(){clearTimeout(to);cb();},{once:true});
+  }
+  if(reduce){ bar.style.width='100%'; st.textContent='Prêt'; setTimeout(remove,400); return; }
+  frame();
+  var steps=[[16,'Connexion au serveur…'],[44,'Chargement de la carte…'],[74,'Synchronisation iPhone…'],[100,'Prêt']], si=0;
+  function nextStep(){
+    if(si<steps.length){ bar.style.width=steps[si][0]+'%'; st.textContent=steps[si][1]; si++; setTimeout(nextStep,470); }
+    else { launch(); }
+  }
+  setTimeout(nextStep,320);
+  function launch(){
+    speed=4.5; ui.classList.add('gone');
+    glow.style.transition='opacity .6s ease'; glow.style.opacity='1';
+    whenMapReady(function(){ land(); });
+  }
+  function land(){
+    if(landed) return; landed=true;
+    glow.style.opacity='0';
+    window.dispatchEvent(new Event('spoofloc:land'));
+    remove();
+  }
+  setTimeout(function(){ if(!landed) land(); },9000);
+})();
+</script>
+<!--PW_WARNING-->
+<script src="js/app.js"></script>
+</body>
+</html>

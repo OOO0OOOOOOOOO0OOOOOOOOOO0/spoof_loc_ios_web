@@ -1,0 +1,6 @@
+# Dépendances — utiliser le Python SYSTÈME (le venv du projet iOS de référence est cassé).
+# La plupart sont déjà installées sur cette machine (voir mémoire "Python environment").
+pymobiledevice3>=9.12.0
+
+# Le serveur web n'utilise QUE la bibliothèque standard (http.server, urllib, json).
+# Aucune autre dépendance nécessaire.
